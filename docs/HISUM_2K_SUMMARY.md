@@ -1,7 +1,7 @@
 # AI Clipper на Mr. HiSum — 2 029 видео (04.12.2026)
 
 Данные: метки Mr. HiSum (Most Replayed, NeurIPS 2023, CC BY 4.0) + публичные признаки YouTube-8M (rgb 1024 + audio 128, 1 кадр/с). С YouTube ничего не скачивалось, cookies не нужны.
-Сервер: Vast 64101631 (RTX 3090, Чехия, $0.267/ч). Сборка 2 029 видео ~3 мин, обучение ~10 мин. Отчёт: `hisum_2k/results_hisum/REPORT.md`, график: `hisum_2k/results_hisum/plots/learning_curve.png`.
+Сервер: арендованный RTX 3090. Сборка 2 029 видео ~3 мин, обучение ~10 мин. Отчёт: `hisum_2k/results_hisum/REPORT.md`, график: `hisum_2k/results_hisum/plots/learning_curve.png`.
 
 Разбиение: обучение 1 729, валидация 100, фиксированный тест 200 видео.
 

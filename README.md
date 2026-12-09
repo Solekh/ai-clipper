@@ -74,7 +74,7 @@ clipper: peaks ≥20 s apart → ~55 s clips snapped to sentence boundaries
 | `results/benchmark_50/` | First benchmark on 50 videos. |
 | `results/v2_165/` | Benchmark on 165 videos (v2 features). |
 | `results/hisum_2k/` | MR.HiSum 2K experiment results. |
-| `docs/` | Task-1 reports, strategy and research notes, comparison write-ups, presentation speech. |
+| `docs/` | Task-1 reports, research notes and comparison write-ups. |
 
 > The data-collection and feature-extraction pipeline (`find_links.py`, `collect.py`, `labels.py`, `features.py`, `build_dataset.py`) is backed up in S3 and will be added under `pipeline/`.
 
