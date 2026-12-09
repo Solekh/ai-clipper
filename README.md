@@ -1,0 +1,112 @@
+# AI Clipper
+
+**Predicting YouTube's "Most Replayed" curve from video content, and auto-cutting vertical shorts from its peaks.**
+Course project, IUT SOC4040, December 2026.
+
+Upload a long video, and AI Clipper:
+1. predicts which moments viewers will re-watch most (the grey "Most Replayed" wave above the YouTube progress bar) **without any view statistics**;
+2. picks the top moments (3–10, chosen automatically);
+3. renders ready-to-post **9:16 shorts** with face-centred cropping and burned-in subtitles in the video's own language.
+
+---
+
+## Results
+
+Main model: **XGBoost regressor on 110 features per 10-second chunk**, evaluated on **379 videos** (124,030 chunks) with 5-fold cross-validation grouped by video, so a test video is never seen in training.
+
+| Metric | **AI Clipper** (379 videos) | MR.HiSum paper, PGL-SUM (31,892 videos) |
+|---|---|---|
+| mAP@50% | **0.645** | 0.616 |
+| mAP@15% | **0.309** | 0.275 |
+| F1 (shots + 15% knapsack) | 0.547 | 0.559 |
+| Spearman ρ | 0.295 | — |
+| Kendall τ | 0.207 | — |
+
+On a dataset about 80× smaller, we match or beat the MR.HiSum (NeurIPS 2023) baseline on mAP. Newer 2025–2026 models are stronger (mAP@15% 0.34–0.42); they use deep video, audio and text embeddings trained on tens of thousands of videos.
+
+**More than 10 model families compared:** linear and logistic regression, Lasso and ElasticNet, LinearSVR, kNN, Random Forest, ExtraTrees, MLP, a small transformer, HistGradientBoosting, XGBoost, LightGBM and CatBoost. Gradient boosting wins (Spearman 0.29–0.30), then RF/ET (0.28–0.29), MLP (0.26–0.28), linear models (≈0.25) and kNN (0.21). We also ran **37 hyperparameter configurations**, with an explanation of each parameter. All of this is in [`report/AI_Clipper_full_report.pdf`](report/AI_Clipper_full_report.pdf).
+
+---
+
+## How it works
+
+```
+YouTube search (yt-dlp) ─► download video + Most Replayed heatmap + live-chat replay
+        │
+        ▼
+labels: heatmap → 10 s chunks → within-video rank (hrank)
+        ignore first/last 2% and SponsorBlock sponsor/intro/outro segments
+        │
+        ▼
+features per 10 s chunk (18 raw signals)
+  audio   librosa       loudness, loudness jumps, pitch, silence, sharpness
+  speech  faster-whisper words/sec, laughter, exclamations
+  faces   MediaPipe     smile, open mouth, surprise, face present, head motion
+  visual  OpenCV        motion, scene cuts
+  chat    replay        message rate, laughter in chat, has-chat flag
+        │
+        ▼
+context (mr_features.py): within-video z-scores + neighbours ±1/±2 chunks
+                          + position + length  →  110 features
+        │
+        ▼
+XGBoost regressor → score per chunk → smoothed → 100-point wave (like YouTube)
+        │
+        ▼
+clipper: peaks ≥20 s apart → ~55 s clips snapped to sentence boundaries
+         → 9:16 face crop, 720×1280, Whisper subtitles → MP4 (ffmpeg)
+```
+
+### Metrics
+- **mAP@50% / mAP@15%**: how well the true top-50% / top-15% points are ranked (MR.HiSum protocol).
+- **F1**: shot-based 15% knapsack summary overlap (MR.HiSum protocol). It is inflated: a random wave already scores about 0.48.
+- **Spearman ρ / Kendall τ**: per-video rank correlation of the whole curve (0 = random, 1 = perfect).
+
+---
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `site/` | Web app running on AWS EC2: `app.py` (HTTP server, upload queue, inference), `mr_features.py` (110-feature builder), `train_site_model.py`, peak/moment logic patches, `index.html` (player with wave + shorts). `v2_ui/` is the redesigned front end. |
+| `hisum_experiment/` | Experiment on 2,029 MR.HiSum videos with public YouTube-8M features (no downloads): build, train, metrics. |
+| `report/` | Full report (PDF/HTML) and the scripts that produced the model comparison and hyperparameter sweeps (`models4.py`, `hp4.py`, `make_report.py`) with raw results (`*.json`, `hp4.log`). |
+| `results/benchmark_50/` | First benchmark on 50 videos. |
+| `results/v2_165/` | Benchmark on 165 videos (v2 features). |
+| `results/hisum_2k/` | MR.HiSum 2K experiment results. |
+| `docs/` | Task-1 reports, strategy and research notes, comparison write-ups, presentation speech. |
+
+> The data-collection and feature-extraction pipeline (`find_links.py`, `collect.py`, `labels.py`, `features.py`, `build_dataset.py`) is backed up in S3 and will be added under `pipeline/`.
+
+---
+
+## Running the site
+
+```bash
+pip install xgboost pandas numpy scipy librosa soundfile faster-whisper mediapipe opencv-python
+# ffmpeg must be on PATH
+python site/train_site_model.py      # trains model.json on the feature table
+python site/app.py                   # serves on :80, upload a video in the browser
+```
+
+Inference runs on CPU (Whisper `small`, int8). A 3-clip render takes about 50 s.
+
+---
+
+## Infrastructure
+
+| Component | Role |
+|---|---|
+| Vast.ai RTX 3090 | downloading, feature extraction (Whisper on GPU), all training experiments |
+| AWS S3 | 516 extra videos, full GPU backup (features, models, scripts, results) |
+| AWS EC2 | the live site (systemd service, CPU only); model comparison and hyperparameter sweeps |
+
+## Data & ethics
+- Videos are public YouTube videos with ≥100k views. Raw video files and cookies are **not** in this repository.
+- MR.HiSum labels are CC BY 4.0 (Sul et al., NeurIPS 2023).
+- No real user data is collected by the site; uploaded files are processed and kept only on the server.
+
+## Limitations & next steps
+- 379 labelled videos is small. 516 more are downloaded and waiting for labelling and feature extraction.
+- Add CLIP (frames) and CLAP (audio) embeddings for semantic content.
+- YouTube links on the site are handled by a separate downloader; private and 18+ videos aren't supported.

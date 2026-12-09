@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Clipper — предсказание Most Replayed</title>
+<style>
+  :root { --bg:#0f0f0f; --panel:#1b1b1b; --text:#f1f1f1; --muted:#aaa; --red:#f00; --line:#303030; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 Roboto, Arial, sans-serif; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  header b { font-size:20px; } header span { color:var(--muted); }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--panel); border-radius:12px; padding:20px; margin-bottom:20px; }
+  #drop { border:2px dashed #555; border-radius:12px; padding:36px; text-align:center; cursor:pointer; transition:.2s; }
+  #drop.over { border-color:#3ea6ff; background:#1f2a35; }
+  #drop input { display:none; }
+  .btn { background:#3ea6ff; color:#0f0f0f; border:0; border-radius:18px; padding:8px 16px; font-weight:600; cursor:pointer; }
+  .bar { height:6px; background:#333; border-radius:3px; overflow:hidden; margin-top:12px; }
+  .bar i { display:block; height:100%; width:0; background:#3ea6ff; transition:width .2s; }
+  #log { font:12px/1.5 monospace; color:var(--muted); white-space:pre-wrap; max-height:160px; overflow:auto; margin-top:10px; }
+  .hidden { display:none !important; }
+  /* player */
+  #player { position:relative; background:#000; border-radius:12px; overflow:hidden; user-select:none; }
+  #player video { display:block; width:100%; max-height:70vh; background:#000; }
+  #controls { position:absolute; left:0; right:0; bottom:0; padding:0 12px 6px;
+              background:linear-gradient(transparent, rgba(0,0,0,.75)); opacity:0; transition:opacity .2s; }
+  #player:hover #controls, #player.paused #controls { opacity:1; }
+  #scrub { position:relative; height:44px; cursor:pointer; }
+  #heat { position:absolute; left:0; right:0; bottom:10px; height:40px; width:100%; opacity:0; transition:opacity .15s; pointer-events:none; }
+  #scrub:hover #heat { opacity:1; }
+  #track { position:absolute; left:0; right:0; bottom:8px; height:3px; background:rgba(255,255,255,.25); transition:height .1s, bottom .1s; }
+  #scrub:hover #track { height:5px; bottom:7px; }
+  #buffered, #played { position:absolute; left:0; top:0; bottom:0; width:0; }
+  #buffered { background:rgba(255,255,255,.4); } #played { background:var(--red); }
+  #knob { position:absolute; top:50%; width:13px; height:13px; margin:-6.5px 0 0 -6.5px; border-radius:50%; background:var(--red); transform:scale(0); transition:transform .1s; }
+  #scrub:hover #knob { transform:scale(1); }
+  #hoverline { position:absolute; bottom:8px; width:1px; height:42px; background:rgba(255,255,255,.6); display:none; pointer-events:none; }
+  #tip { position:absolute; bottom:56px; transform:translateX(-50%); background:rgba(28,28,28,.9); padding:3px 8px; border-radius:4px; font-size:12px; white-space:nowrap; display:none; pointer-events:none; text-align:center; }
+  #tip b { display:block; font-weight:500; color:#fff; }
+  #row { display:flex; align-items:center; gap:14px; height:36px; }
+  #row button { background:none; border:0; color:#fff; cursor:pointer; padding:0; width:30px; height:30px; }
+  #row svg { width:26px; height:26px; fill:#fff; }
+  #time { font-size:13px; } .grow { flex:1; }
+  .moments { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .moments button { background:#272727; color:#fff; border:0; border-radius:8px; padding:8px 12px; cursor:pointer; }
+  .moments button:hover { background:#3a3a3a; }
+  .note { color:var(--muted); font-size:13px; }
+  .err { color:#ff6b6b; }
+</style>
+</head>
+<body>
+<header><b>AI Clipper</b><span>предсказание графика «Most Replayed» по содержанию видео</span></header>
+<main>
+  <section class="card" id="uploadCard">
+    <label id="drop">
+      <input type="file" id="file" accept="video/*,.mkv">
+      <div style="font-size:18px;margin-bottom:6px">Перетащите видео сюда или нажмите, чтобы выбрать</div>
+      <div class="note">mp4 / webm / mov / mkv, от 1 минуты. Обработка: звук, речь (Whisper), лица и движение — обычно несколько минут.</div>
+    </label>
+    <div id="progress" class="hidden">
+      <div id="stage">Загрузка…</div>
+      <div class="bar"><i id="pbar"></i></div>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <div id="player" class="paused">
+      <video id="v" preload="metadata" playsinline></video>
+      <div id="controls">
+        <div id="scrub">
+          <svg id="heat" preserveAspectRatio="none"><path id="heatPath" fill="rgba(255,255,255,.35)"/></svg>
+          <div id="hoverline"></div>
+          <div id="track"><div id="buffered"></div><div id="played"></div><div id="knob"></div></div>
+          <div id="tip"></div>
+        </div>
+        <div id="row">
+          <button id="play" title="Пуск/пауза"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+          <button id="mute" title="Звук"><svg viewBox="0 0 24 24"><path id="muteIcon" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+          <span id="time">0:00 / 0:00</span>
+          <span class="grow"></span>
+          <button id="fs" title="Во весь экран"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <h3 id="title" style="margin:14px 0 4px"></h3>
+    <div class="note">Наведите курсор на полосу прокрутки — над ней появится предсказанный график «Most Replayed» (как на YouTube). Это предсказание модели (XGBoost, обучена на 379 видео), а не реальные данные YouTube.</div>
+    <div class="moments" id="moments"></div>
+    <p style="margin-top:16px"><button class="btn" onclick="location.hash='';location.reload()">Загрузить другое видео</button></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,'0');
+  return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}`; };
+let curve = [], peaks = [], duration = 0;
+
+const drop = $('drop');
+['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', ev => ev.dataTransfer.files[0] && upload(ev.dataTransfer.files[0]));
+$('file').addEventListener('change', ev => ev.target.files[0] && upload(ev.target.files[0]));
+
+function upload(file) {
+  $('progress').classList.remove('hidden'); drop.classList.add('hidden');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', 'upload');
+  xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name).replace(/%2E/gi,'.'));
+  xhr.upload.onprogress = e => { if (e.lengthComputable) { $('pbar').style.width = (e.loaded/e.total*100).toFixed(1)+'%';
+    $('stage').textContent = `Загрузка… ${(e.loaded/1048576).toFixed(0)} / ${(e.total/1048576).toFixed(0)} МБ`; } };
+  xhr.onload = () => { let r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status !== 200) return fail(r.error || ('Ошибка загрузки ' + xhr.status));
+    location.hash = r.job; poll(r.job); };
+  xhr.onerror = () => fail('Ошибка сети при загрузке');
+  xhr.send(file);
+}
+function fail(msg) { $('stage').innerHTML = `<span class="err">${msg}</span>`; }
+
+async function poll(job) {
+  $('progress').classList.remove('hidden'); drop.classList.add('hidden');
+  const t0 = Date.now();
+  while (true) {
+    let s;
+    try { s = await (await fetch('status/' + job, {cache:'no-store'})).json(); } catch (e) { await sleep(3000); continue; }
+    if (s.error && s.state !== 'error') return fail('Задача не найдена');
+    $('log').textContent = (s.log || []).join('\n'); $('log').scrollTop = 1e9;
+    const sec = Math.round((Date.now() - t0) / 1000);
+    if (s.state === 'queued') { $('stage').textContent = `В очереди (перед вами: ${s.queue})…`; $('pbar').style.width = '5%'; }
+    if (s.state === 'running') { $('stage').textContent = `Обработка видео… ${fmt(sec)}`; $('pbar').style.width = Math.min(95, 10 + (s.log||[]).length * 20) + '%'; }
+    if (s.state === 'error') return fail('Ошибка обработки: ' + s.error);
+    if (s.state === 'done') { $('pbar').style.width = '100%'; return show(job, s); }
+    await sleep(2000);
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function show(job, s) {
+  curve = s.curve; peaks = s.peaks; duration = s.duration;
+  $('uploadCard').classList.add('hidden'); $('result').classList.remove('hidden');
+  $('title').textContent = decodeURIComponent(s.name || 'Видео');
+  $('v').src = 'video/' + job;
+  $('moments').innerHTML = '<span class="note" style="align-self:center">Самые пересматриваемые моменты (по модели):</span>' +
+    peaks.map(p => `<button data-t="${p.start}">▶ ${fmt(p.start)}–${fmt(p.end)}</button>`).join('');
+  $('moments').querySelectorAll('button').forEach(b => b.onclick = () => { v.currentTime = +b.dataset.t; v.play(); });
+  drawHeat();
+}
+
+function drawHeat() {
+  const svg = $('heat'), W = svg.clientWidth || 1000, H = 40, n = curve.length;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const pts = curve.map((c, i) => [ (i + .5) / n * W, H - 2 - c * (H - 6) ]);
+  pts.unshift([0, pts[0][1]]); pts.push([W, pts[pts.length-1][1]]);
+  let d = `M0,${H} L${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {           // Catmull-Rom -> cubic Bezier, smooth like YouTube
+    const p0 = pts[Math.max(0,i-1)], p1 = pts[i], p2 = pts[i+1], p3 = pts[Math.min(pts.length-1,i+2)];
+    d += ` C${p1[0]+(p2[0]-p0[0])/6},${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6},${p2[1]-(p3[1]-p1[1])/6} ${p2[0]},${p2[1]}`;
+  }
+  $('heatPath').setAttribute('d', d + ` L${W},${H} Z`);
+}
+window.addEventListener('resize', () => curve.length && drawHeat());
+
+const v = $('v'), scrub = $('scrub'), player = $('player');
+const dur = () => (isFinite(v.duration) && v.duration) || duration || 1;
+function togglePlay() { v.paused ? v.play() : v.pause(); }
+$('play').onclick = togglePlay; v.onclick = togglePlay;
+v.onplay = () => { player.classList.remove('paused'); $('playIcon').setAttribute('d', 'M6 19h4V5H6v14zm8-14v14h4V5h-4z'); };
+v.onpause = () => { player.classList.add('paused'); $('playIcon').setAttribute('d', 'M8 5v14l11-7z'); };
+$('mute').onclick = () => { v.muted = !v.muted; $('mute').style.opacity = v.muted ? .5 : 1; };
+$('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen();
+document.addEventListener('fullscreenchange', () => setTimeout(drawHeat, 100));
+v.ontimeupdate = () => { const f = v.currentTime / dur() * 100; $('played').style.width = f + '%'; $('knob').style.left = f + '%';
+  $('time').textContent = `${fmt(v.currentTime)} / ${fmt(dur())}`; };
+v.onprogress = () => { if (v.buffered.length) $('buffered').style.width = v.buffered.end(v.buffered.length-1) / dur() * 100 + '%'; };
+v.onloadedmetadata = () => { v.ontimeupdate(); drawHeat(); };
+document.addEventListener('keydown', e => { if ($('result').classList.contains('hidden')) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowRight') v.currentTime += 5; if (e.code === 'ArrowLeft') v.currentTime -= 5; });
+
+const frac = e => { const r = scrub.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+let dragging = false;
+scrub.addEventListener('mousedown', e => { dragging = true; v.currentTime = frac(e) * dur(); });
+window.addEventListener('mouseup', () => dragging = false);
+window.addEventListener('mousemove', e => { if (dragging) v.currentTime = frac(e) * dur(); });
+scrub.addEventListener('mousemove', e => {
+  const f = frac(e), t = f * dur(), r = scrub.getBoundingClientRect();
+  const x = f * r.width, tip = $('tip'), line = $('hoverline');
+  const inPeak = peaks.some(p => t >= p.start && t < p.end);
+  const i = Math.min(curve.length - 1, Math.floor(f * curve.length));
+  tip.innerHTML = (inPeak ? '<b>Чаще всего пересматривают</b>' : '') + fmt(t);
+  tip.style.left = Math.min(r.width - 60, Math.max(60, x)) + 'px'; tip.style.display = 'block';
+  line.style.left = x + 'px'; line.style.display = 'block';
+});
+scrub.addEventListener('mouseleave', () => { $('tip').style.display = 'none'; $('hoverline').style.display = 'none'; });
+
+if (location.hash.length > 1) poll(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+{
+ "base": {
+  "spearman": 0.296,
+  "kendall": 0.208,
+  "mAP50": 0.645,
+  "mAP15": 0.309,
+  "top10_F1": 0.223,
+  "sumF1_knap": 0.549,
+  "sec": 53
+ },
+ "n_estimators=50": {
+  "spearman": 0.277,
+  "kendall": 0.195,
+  "mAP50": 0.636,
+  "mAP15": 0.297,
+  "top10_F1": 0.212,
+  "sumF1_knap": 0.545,
+  "sec": 16
+ },
+ "n_estimators=100": {
+  "spearman": 0.291,
+  "kendall": 0.204,
+  "mAP50": 0.643,
+  "mAP15": 0.304,
+  "top10_F1": 0.211,
+  "sumF1_knap": 0.549,
+  "sec": 24
+ },
+ "n_estimators=600": {
+  "spearman": 0.295,
+  "kendall": 0.207,
+  "mAP50": 0.645,
+  "mAP15": 0.311,
+  "top10_F1": 0.222,
+  "sumF1_knap": 0.549,
+  "sec": 99
+ },
+ "n_estimators=1000": {
+  "spearman": 0.29,
+  "kendall": 0.203,
+  "mAP50": 0.643,
+  "mAP15": 0.309,
+  "top10_F1": 0.221,
+  "sumF1_knap": 0.547,
+  "sec": 168
+ },
+ "max_depth=2": {
+  "spearman": 0.279,
+  "kendall": 0.196,
+  "mAP50": 0.637,
+  "mAP15": 0.3,
+  "top10_F1": 0.212,
+  "sumF1_knap": 0.55,
+  "sec": 28
+ },
+ "max_depth=3": {
+  "spearman": 0.286,
+  "kendall": 0.201,
+  "mAP50": 0.641,
+  "mAP15": 0.304,
+  "top10_F1": 0.209,
+  "sumF1_knap": 0.548,
+  "sec": 27
+ },
+ "max_depth=4": {
+  "spearman": 0.294,
+  "kendall": 0.206,
+  "mAP50": 0.645,
+  "mAP15": 0.307,
+  "top10_F1": 0.214,
+  "sumF1_knap": 0.55,
+  "sec": 31
+ },
+ "max_depth=8": {
+  "spearman": 0.291,
+  "kendall": 0.204,
+  "mAP50": 0.645,
+  "mAP15": 0.308,
+  "top10_F1": 0.22,
+  "sumF1_knap": 0.547,
+  "sec": 115
+ },
+ "max_depth=10": {
+  "spearman": 0.285,
+  "kendall": 0.199,
+  "mAP50": 0.643,
+  "mAP15": 0.304,
+  "top10_F1": 0.211,
+  "sumF1_knap": 0.543,
+  "sec": 274
+ },
+ "learning_rate=0.01": {
+  "spearman": 0.284,
+  "kendall": 0.2,
+  "mAP50": 0.64,
+  "mAP15": 0.302,
+  "top10_F1": 0.211,
+  "sumF1_knap": 0.546,
+  "sec": 60
+ },
+ "learning_rate=0.02": {
+  "spearman": 0.294,
+  "kendall": 0.207,
+  "mAP50": 0.644,
+  "mAP15": 0.308,
+  "top10_F1": 0.212,
+  "sumF1_knap": 0.55,
+  "sec": 57
+ },
+ "learning_rate=0.1": {
+  "spearman": 0.288,
+  "kendall": 0.201,
+  "mAP50": 0.642,
+  "mAP15": 0.306,
+  "top10_F1": 0.217,
+  "sumF1_knap": 0.548,
+  "sec": 53
+ },
+ "learning_rate=0.2": {
+  "spearman": 0.265,
+  "kendall": 0.184,
+  "mAP50": 0.631,
+  "mAP15": 0.293,
+  "top10_F1": 0.202,
+  "sumF1_knap": 0.538,
+  "sec": 55
+ },
+ "learning_rate=0.3": {
+  "spearman": 0.25,
+  "kendall": 0.174,
+  "mAP50": 0.623,
+  "mAP15": 0.291,
+  "top10_F1": 0.202,
+  "sumF1_knap": 0.537,
+  "sec": 55
+ },
+ "subsample=0.5": {
+  "spearman": 0.296,
+  "kendall": 0.208,
+  "mAP50": 0.647,
+  "mAP15": 0.31,
+  "top10_F1": 0.216,
+  "sumF1_knap": 0.55,
+  "sec": 55
+ },
+ "subsample=1": {
+  "spearman": 0.295,
+  "kendall": 0.206,
+  "mAP50": 0.644,
+  "mAP15": 0.308,
+  "top10_F1": 0.216,
+  "sumF1_knap": 0.548,
+  "sec": 54
+ },
+ "colsample_bytree=0.3": {
+  "spearman": 0.29,
+  "kendall": 0.203,
+  "mAP50": 0.643,
+  "mAP15": 0.309,
+  "top10_F1": 0.214,
+  "sumF1_knap": 0.551,
+  "sec": 45
+ },
+ "colsample_bytree=0.5": {
+  "spearman": 0.296,
+  "kendall": 0.208,
+  "mAP50": 0.646,
+  "mAP15": 0.31,
+  "top10_F1": 0.215,
+  "sumF1_knap": 0.548,
+  "sec": 49
+ },
+ "colsample_bytree=1": {
+  "spearman": 0.295,
+  "kendall": 0.207,
+  "mAP50": 0.646,
+  "mAP15": 0.31,
+  "top10_F1": 0.221,
+  "sumF1_knap": 0.551,
+  "sec": 58
+ },
+ "min_child_weight=10": {
+  "spearman": 0.296,
+  "kendall": 0.208,
+  "mAP50": 0.647,
+  "mAP15": 0.309,
+  "top10_F1": 0.219,
+  "sumF1_knap": 0.55,
+  "sec": 51
+ },
+ "min_child_weight=50": {
+  "spearman": 0.296,
+  "kendall": 0.208,
+  "mAP50": 0.646,
+  "mAP15": 0.311,
+  "top10_F1": 0.221,
+  "sumF1_knap": 0.549,
+  "sec": 48
+ },
+ "min_child_weight=200": {
+  "spearman": 0.298,
+  "kendall": 0.209,
+  "mAP50": 0.646,
+  "mAP15": 0.309,
+  "top10_F1": 0.213,
+  "sumF1_knap": 0.55,
+  "sec": 43
+ },
+ "reg_lambda=10": {
+  "spearman": 0.299,
+  "kendall": 0.209,
+  "mAP50": 0.647,
+  "mAP15": 0.31,
+  "top10_F1": 0.217,
+  "sumF1_knap": 0.549,
+  "sec": 54
+ },
+ "reg_lambda=100": {
+  "spearman": 0.3,
+  "kendall": 0.211,
+  "mAP50": 0.647,
+  "mAP15": 0.31,
+  "top10_F1": 0.219,
+  "sumF1_knap": 0.551,
+  "sec": 56
+ },
+ "lr=0.02,n=1000": {
+  "spearman": 0.298,
+  "kendall": 0.209,
+  "mAP50": 0.648,
+  "mAP15": 0.312,
+  "top10_F1": 0.217,
+  "sumF1_knap": 0.55,
+  "sec": 163
+ },
+ "depth=4,n=600": {
+  "spearman": 0.295,
+  "kendall": 0.206,
+  "mAP50": 0.646,
+  "mAP15": 0.308,
+  "top10_F1": 0.212,
+  "sumF1_knap": 0.549,
+  "sec": 54
+ }
+}

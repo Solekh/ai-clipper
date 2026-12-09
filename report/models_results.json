@@ -1,0 +1,42 @@
+{
+ "Ridge (linear)": {
+  "spearman": 0.251,
+  "mAP15": 0.293,
+  "mAP50": 0.632,
+  "top10_F1": 0.206,
+  "sumF1_knap": 0.541
+ },
+ "ExtraTrees 200": {
+  "top10_F1": 0.21,
+  "spearman": 0.283,
+  "kendall": 0.2,
+  "mAP50": 0.642,
+  "mAP15": 0.301,
+  "sumF1_knap": 0.544,
+  "tol1_F1": 0.353,
+  "sec": 563.0
+ },
+ "RandomForest 200": {
+  "spearman": 0.286,
+  "mAP15": 0.299,
+  "mAP50": 0.64,
+  "top10_F1": 0.211,
+  "sumF1_knap": 0.54
+ },
+ "MLP 128-64": {
+  "top10_F1": 0.21,
+  "spearman": 0.257,
+  "kendall": 0.178,
+  "mAP50": 0.632,
+  "mAP15": 0.295,
+  "sumF1_knap": 0.538,
+  "tol1_F1": 0.368,
+  "sec": 56.0
+ },
+ "XGBRanker pairwise": {
+  "spearman": 0.251,
+  "mAP15": 0.298,
+  "mAP50": 0.628,
+  "top10_F1": 0.207
+ }
+}

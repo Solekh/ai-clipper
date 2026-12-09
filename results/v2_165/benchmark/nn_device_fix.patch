@@ -1,0 +1,13 @@
+--- AI_FABLE/fable/nn.py.orig	2026-12-03 18:14:45.129235602 +0000
++++ AI_FABLE/fable/nn.py	2026-12-03 18:14:45.129235602 +0000
+@@ -116,8 +116,8 @@
+             rec = {"epoch": ep, "train_loss": tot / n}
+             if Xv is not None:
+                 pv = self._predict_t(Xv)
+-                rec["val_loss"] = float(loss_fn(torch.logit(torch.as_tensor(pv).clamp(1e-6, 1 - 1e-6)),
+-                                                torch.as_tensor(yv_np, dtype=torch.float32)))
++                rec["val_loss"] = float(loss_fn(torch.logit(torch.as_tensor(pv, device=dev).clamp(1e-6, 1 - 1e-6)),
++                                                torch.as_tensor(yv_np, dtype=torch.float32, device=dev)))
+                 rec["val_pr_auc"] = float(average_precision_score(yv_np, pv))
+                 if rec["val_pr_auc"] > best_ap + 1e-4:
+                     best, best_ap, wait, self.best_epoch = copy.deepcopy(self.net.state_dict()), rec["val_pr_auc"], 0, ep

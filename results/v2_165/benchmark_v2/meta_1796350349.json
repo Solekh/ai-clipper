@@ -1,0 +1,21 @@
+{
+ "n_videos": 165,
+ "n_train": 132,
+ "n_val": 17,
+ "n_test": 16,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "pos_weight": 9.004341219882788,
+ "quick": false,
+ "protocol": "both",
+ "folds": 5,
+ "device": "PyTorch 2.14.1+cu132 | python 3.12.16 | device: cuda\n  GPU: NVIDIA GeForce RTX 3090, 23.6 GiB, CUDA 13.2, cuDNN 92801, bf16 yes",
+ "stages": {
+  "S4_+context\u00b12": 90,
+  "S5_+temporal": 146
+ },
+ "started": "2026-12-04 02:12:29"
+}

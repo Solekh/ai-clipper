@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Clipper — find the moments people replay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff0033'/%3E%3Cpath d='M5 23 L10 15 L14 19 L19 8 L23 16 L27 12' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f9f9f9; --surface: #ffffff; --surface-2: #f2f2f2; --border: #e5e5e5; --border-strong: #cfcfcf;
+    --text: #0f0f0f; --muted: #606060; --faint: #8a8a8a;
+    --accent: #ff0033; --accent-hover: #e0002d; --accent-soft: rgba(255, 0, 51, .08);
+    --ok: #1e9e5a; --warn: #b7791f; --err: #d93025;
+    --hover: #e9e9e9; --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 2px 8px rgba(0, 0, 0, .04);
+    --radius: 14px; --radius-sm: 10px;
+    --font: Roboto, Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: inherit; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  /* ---------- nav */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+    padding: 12px max(24px, calc((100% - 1152px) / 2)); display: flex; align-items: center; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; text-decoration: none; }
+  .logo svg { width: 30px; height: 30px; }
+  nav .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px;
+    padding: 10px 18px; font-weight: 600; cursor: pointer; transition: background .15s, opacity .15s, transform .05s; text-decoration: none; white-space: nowrap; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid transparent; }
+  .btn-ghost:hover { background: var(--hover); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 18px; height: 18px; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 24px 64px; }
+  .panel, .step3, #drop, .clip { box-shadow: var(--shadow); }
+
+  /* ---------- upload view */
+  .hero { text-align: center; padding: 40px 0 28px; }
+  .hero h1 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.08; letter-spacing: -.03em; margin: 0 auto 14px; max-width: 760px; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { color: var(--muted); font-size: 17px; max-width: 620px; margin: 0 auto; }
+  #drop { display: block; max-width: 760px; margin: 32px auto 0; border: 1.5px dashed var(--border-strong); border-radius: 20px;
+    background: var(--surface); padding: 48px 24px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop:hover, #drop.over { border-color: var(--accent); background: #fff7f8; }
+  #drop input { display: none; }
+  .drop-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; margin: 0 auto 16px; }
+  .drop-icon svg { width: 28px; height: 28px; }
+  .drop-title { font-size: 19px; font-weight: 600; margin-bottom: 4px; }
+  .drop-title u { text-decoration: none; color: var(--accent); }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .chip { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
+  .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 960px; margin: 48px auto 0; }
+  .step3 { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .step3 .n { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border);
+    display: grid; place-items: center; font-weight: 700; font-size: 13px; margin-bottom: 12px; color: var(--accent); }
+  .step3 h3 { margin: 0 0 4px; font-size: 16px; }
+  .step3 p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  /* ---------- progress view */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  #progressView { max-width: 680px; margin: 48px auto 0; }
+  #progressView h2 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .bar { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 18px 0 22px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #ff9a5a); border-radius: 999px; transition: width .4s ease; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .steps li { display: flex; align-items: center; gap: 12px; padding: 9px 4px; color: var(--faint); }
+  .steps li .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); flex: none; display: grid; place-items: center; }
+  .steps li.active { color: var(--text); }
+  .steps li.active .dot { border-color: var(--accent); }
+  .steps li.active .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+  .steps li.done { color: var(--muted); }
+  .steps li.done .dot { border-color: var(--ok); background: var(--ok); }
+  .steps li.done .dot::after { content: ""; width: 10px; height: 6px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .steps li.skipped { text-decoration: line-through; }
+  .steps .hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+  @keyframes pulse { 50% { transform: scale(.55); opacity: .6; } }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  #log, #clipLog { font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap;
+    max-height: 180px; overflow: auto; margin-top: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; }
+  .alert svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+  .alert-err { background: #fdecea; border: 1px solid #f6c7c2; color: #a52714; }
+  .alert-info { background: #fff6e0; border: 1px solid #f3dfa6; color: #6b4e00; }
+  #progressErr { margin-top: 18px; }
+
+  /* ---------- result view */
+  .result-head { display: flex; align-items: flex-end; gap: 16px; margin: 20px 0 18px; flex-wrap: wrap; }
+  .result-head h2 { margin: 0; font-size: 24px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .result-head .meta { color: var(--muted); font-size: 14px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .section-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+
+  /* player (custom controls + hover heatmap, like YouTube) */
+  #player { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; user-select: none; border: 1px solid var(--border); }
+  #player video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 72vh; background: #000; }
+  #player:fullscreen video { max-height: none; height: 100%; aspect-ratio: auto; }
+  #controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 14px 8px; color: #fff;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .8)); opacity: 0; transition: opacity .2s; }
+  #player:hover #controls, #player.paused #controls { opacity: 1; }
+  #scrub { position: relative; height: 44px; cursor: pointer; }
+  #heat { position: absolute; left: 0; right: 0; bottom: 10px; height: 40px; width: 100%; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #player:hover #heat, #player.paused #heat { opacity: 1; }
+  #track { position: absolute; left: 0; right: 0; bottom: 8px; height: 3px; background: rgba(255, 255, 255, .25); transition: height .1s, bottom .1s; }
+  #scrub:hover #track { height: 5px; bottom: 7px; }
+  #buffered, #played { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+  #buffered { background: rgba(255, 255, 255, .4); } #played { background: #f00; }
+  #knob { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #f00; transform: scale(0); transition: transform .1s; }
+  #scrub:hover #knob { transform: scale(1); }
+  #hoverline { position: absolute; bottom: 8px; width: 1px; height: 42px; background: rgba(255, 255, 255, .6); display: none; pointer-events: none; }
+  #tip { position: absolute; bottom: 56px; transform: translateX(-50%); background: rgba(28, 28, 28, .9); color: #fff; padding: 4px 9px; border-radius: 4px; font-size: 12px; white-space: nowrap; display: none; pointer-events: none; text-align: center; }
+  #tip b { display: block; font-weight: 500; color: #fff; }
+  #row { display: flex; align-items: center; gap: 14px; height: 36px; }
+  #row button { background: none; border: 0; color: #fff; cursor: pointer; padding: 0; width: 30px; height: 30px; }
+  #row svg { width: 26px; height: 26px; fill: #fff; }
+  #time { font-size: 13px; font-variant-numeric: tabular-nums; } .grow { flex: 1; }
+
+  /* always-visible replay graph under the player */
+  .timeline { margin-top: 14px; padding: 16px 16px 12px; }
+  .timeline-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .timeline-head .section-title { margin: 0; }
+  .legend { margin-left: auto; font-size: 12px; color: var(--faint); display: flex; gap: 14px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  /* YouTube-style: grey "Most replayed" hill sitting on a thin progress bar */
+  #tl { position: relative; height: 76px; cursor: pointer; }
+  #tl svg { position: absolute; left: 0; right: 0; top: 0; bottom: 8px; width: 100%; height: calc(100% - 8px); }
+  #tlTrack { position: absolute; left: 0; right: 0; bottom: 2px; height: 4px; border-radius: 2px; background: #e0e0e0; transition: height .1s, bottom .1s; }
+  #tl:hover #tlTrack { height: 6px; bottom: 1px; }
+  #tlPlayed { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f00; border-radius: 2px; }
+  #tlHead { position: absolute; bottom: 4px; width: 13px; height: 13px; margin: 0 0 -6.5px -6.5px; border-radius: 50%; background: #f00; left: 0; pointer-events: none; }
+  #tlHover { position: absolute; top: 0; bottom: 2px; width: 1px; background: rgba(0, 0, 0, .35); display: none; pointer-events: none; }
+  #tlTip { position: absolute; top: -28px; transform: translateX(-50%); font-size: 12px; background: rgba(28, 28, 28, .9); color: #fff; padding: 2px 8px; border-radius: 4px; display: none; pointer-events: none; white-space: nowrap; }
+  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+  .moments-label { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
+  .moments { display: flex; flex-wrap: wrap; gap: 8px; }
+  .moment { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 0; border-radius: 999px;
+    padding: 6px 14px 6px 6px; cursor: pointer; transition: background .15s; }
+  .moment:hover { background: var(--hover); }
+  .moment .play { width: 24px; height: 24px; border-radius: 50%; background: var(--text); color: #fff; display: grid; place-items: center; flex: none; }
+  .moment .play svg { width: 11px; height: 11px; fill: currentColor; margin-left: 1px; }
+  .moment b { font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .moment .rk { font-size: 12px; color: var(--muted); }
+  .disclaimer { font-size: 12px; color: var(--faint); margin: 14px 2px 0; }
+
+  /* clip panel */
+  aside { position: sticky; top: 16px; }
+  aside h3 { margin: 0 0 4px; font-size: 18px; }
+  aside p.lead { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+  .field { margin-bottom: 18px; }
+  .field > label, .field > .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .stepper { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); width: max-content; }
+  .stepper button { width: 40px; height: 40px; background: none; border: 0; cursor: pointer; font-size: 20px; color: var(--muted); }
+  .stepper button:hover { color: var(--text); }
+  .stepper input { width: 46px; text-align: center; background: none; border: 0; font-weight: 700; font-size: 16px; -moz-appearance: textfield; }
+  .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label { position: relative; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; }
+  .seg .opt { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border-radius: var(--radius-sm);
+    background: var(--surface-2); border: 1.5px solid var(--border); font-size: 13px; font-weight: 600; text-align: center; transition: border-color .15s, background .15s; }
+  .seg .opt small { font-weight: 400; color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+  .seg .shape { border: 2px solid var(--muted); border-radius: 4px; }
+  .seg input:checked + .opt { border-color: var(--text); background: var(--surface); }
+  .seg input:checked + .opt .shape { border-color: var(--text) !important; background: var(--surface-2) !important; }
+  .seg input:checked + .opt .shape { border-color: var(--accent); background: var(--accent-soft); }
+  .seg input:focus-visible + .opt { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .switch small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .switch input { position: absolute; opacity: 0; }
+  .switch .track { width: 40px; height: 24px; border-radius: 999px; background: #bdbdbd; position: relative; flex: none; transition: background .15s; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(16px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #clipBtn { width: 100%; padding: 12px; font-size: 15px; }
+  #clipStatus { margin-top: 14px; font-size: 13px; }
+  aside .field + .field { border-top: 1px solid var(--border); padding-top: 16px; }
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* clips grid */
+  #clipsSection { margin-top: 36px; }
+  .clips-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .clips-head h3 { margin: 0; font-size: 20px; }
+  #clipList { display: grid; gap: 16px; }
+  #clipList.vertical { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  #clipList.original { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .clip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+  .clip .frame { position: relative; background: #000; }
+  .clip video { display: block; width: 100%; background: #000; }
+  #clipList.vertical .clip video { aspect-ratio: 9 / 16; }
+  #clipList.original .clip video { aspect-ratio: 16 / 9; }
+  .clip .rank { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.65); backdrop-filter: blur(4px); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; pointer-events: none; }
+  .clip .rank { color: #fff; }
+  .clip .rank.top { background: var(--accent); }
+  .clip .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .clip .when { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .clip .when span { color: var(--muted); font-weight: 400; }
+  .clip .txt { color: var(--muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .clip .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 4px; }
+  .clip .actions .btn { padding: 8px 10px; font-size: 13px; }
+  .clip .actions .btn-primary { grid-column: 1 / -1; }
+  .clip .actions .btn svg { width: 15px; height: 15px; }
+
+  footer { max-width: 1200px; margin: 0 auto; padding: 24px; color: var(--faint); font-size: 12px; text-align: center; }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; }
+  }
+  @media (max-width: 640px) {
+    nav, main { padding-left: 16px; padding-right: 16px; }
+    .steps3 { grid-template-columns: 1fr; }
+    .hero { padding-top: 20px; }
+    #drop { padding: 36px 16px; }
+    .legend { display: none; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="./" onclick="location.hash='';">
+    <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#ff0033"/><path d="M5 23 L10 15 L14 19 L19 8 L23 16 L27 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    AI Clipper
+  </a>
+  <span class="spacer"></span>
+  <button class="btn btn-ghost hidden" id="newBtn" onclick="location.hash='';location.reload()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New video
+  </button>
+</nav>
+
+<main>
+  <!-- ============ 1. upload ============ -->
+  <section id="uploadView">
+    <div class="hero">
+      <h1>Find the moments people <em>replay</em>, and turn them into clips</h1>
+      <p>Upload a long video. AI Clipper predicts its “Most Replayed” graph from what it hears and sees, then cuts the best moments into ready-to-post clips.</p>
+    </div>
+    <label id="drop">
+      <input type="file" id="file" accept="video/*,.mkv">
+      <div class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+      <div class="drop-title">Drop a video here or <u>browse</u></div>
+      <div class="muted small">Videos with or without sound are both fine</div>
+      <div class="chips"><span class="chip">MP4 · WEBM · MOV · MKV</span><span class="chip">Up to 3 GB</span><span class="chip">At least 1 minute</span></div>
+    </label>
+    <div id="uploadErr" class="alert alert-err hidden" style="max-width:760px;margin:16px auto 0"></div>
+    <div class="steps3">
+      <div class="step3"><div class="n">1</div><h3>Upload</h3><p>Any long-form video: podcast, stream, vlog or interview.</p></div>
+      <div class="step3"><div class="n">2</div><h3>Analyse</h3><p>Sound, speech, faces and motion are scored every 10 seconds by a model trained on 379 videos.</p></div>
+      <div class="step3"><div class="n">3</div><h3>Clip</h3><p>Get vertical Shorts or full-frame clips with English subtitles, cut at sentence boundaries.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 2. progress ============ -->
+  <section id="progressView" class="panel hidden">
+    <div class="muted small" id="stageLabel">Uploading</div>
+    <h2 id="progName">Your video</h2>
+    <div class="muted small" id="stage">Starting…</div>
+    <div class="bar"><i id="pbar"></i></div>
+    <ol class="steps" id="steps">
+      <li data-k="upload"><span class="dot"></span>Upload</li>
+      <li data-k="sound"><span class="dot"></span>Sound analysis<span class="hint"></span></li>
+      <li data-k="speech"><span class="dot"></span>Speech to text<span class="hint"></span></li>
+      <li data-k="faces"><span class="dot"></span>Faces and motion<span class="hint"></span></li>
+      <li data-k="score"><span class="dot"></span>Predicting replays<span class="hint"></span></li>
+    </ol>
+    <div id="progressErr" class="alert alert-err hidden"></div>
+    <p class="muted small" style="margin:16px 0 0">Processing takes a few minutes; about 20 minutes for a 1-hour video. You can keep this tab open or bookmark this page and come back.</p>
+    <details><summary>Technical log</summary><div id="log"></div></details>
+  </section>
+
+  <!-- ============ 3. result ============ -->
+  <section id="resultView" class="hidden">
+    <div class="result-head">
+      <div>
+        <h2 id="title"></h2>
+        <div class="meta" id="resultMeta"></div>
+      </div>
+    </div>
+    <div id="noAudioNote" class="alert alert-info hidden" style="margin-bottom:16px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+      <div>This video has no sound, so the prediction uses only the picture (faces, motion, scene changes). Clips will be silent and have no subtitles.</div>
+    </div>
+    <div class="layout">
+      <div>
+        <div id="player" class="paused">
+          <video id="v" preload="metadata" playsinline></video>
+          <div id="controls">
+            <div id="scrub">
+              <svg id="heat" preserveAspectRatio="none">
+                <defs><clipPath id="heatClip"><rect id="heatClipRect" x="0" y="0" width="0" height="1000"/></clipPath></defs>
+                <path id="heatPath" fill="#fff" fill-opacity=".22"/>
+                <path id="heatPathHi" fill="#fff" fill-opacity=".45" clip-path="url(#heatClip)"/>
+              </svg>
+              <div id="hoverline"></div>
+              <div id="track"><div id="buffered"></div><div id="played"></div><div id="knob"></div></div>
+              <div id="tip"></div>
+            </div>
+            <div id="row">
+              <button id="play" title="Play/pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+              <button id="mute" title="Mute"><svg viewBox="0 0 24 24"><path id="muteIcon" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+              <span id="time">0:00 / 0:00</span>
+              <span class="grow"></span>
+              <button id="fs" title="Full screen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel timeline">
+          <div class="timeline-head">
+            <h4 class="section-title">Most replayed (predicted)</h4>
+            <div class="legend"><span>Click the graph to jump</span></div>
+          </div>
+          <div id="tl">
+            <svg id="tlSvg" preserveAspectRatio="none">
+              <defs><clipPath id="tlClip"><rect id="tlClipRect" x="0" y="0" width="0" height="1000"/></clipPath></defs>
+              <path id="tlFill" fill="#000" fill-opacity=".13"/>
+              <path id="tlFillHi" fill="#000" fill-opacity=".22" clip-path="url(#tlClip)"/>
+              <g id="tlPeaks"></g>
+              <path id="tlLine" class="hidden"/>
+            </svg>
+            <div id="tlTrack"><div id="tlPlayed"></div></div>
+            <div id="tlHover"></div><div id="tlHead"></div><div id="tlTip"></div>
+          </div>
+          <div class="axis" id="axis"></div>
+          <div class="moments-label">Top moments</div>
+          <div class="moments" id="moments"></div>
+        </div>
+        <p class="disclaimer">The graph is a model prediction (XGBoost, trained on 379 videos), not real YouTube data. Hover over the player’s progress bar to see it there too.</p>
+      </div>
+
+      <aside class="panel" id="clipCard">
+        <h3>Make clips</h3>
+        <p class="lead">Cut the top predicted moments into clips. Best moments come first; each clip is 20–60 s and starts and ends on a sentence.</p>
+        <div class="field">
+          <label for="clipCount">Number of clips</label>
+          <div class="stepper">
+            <button type="button" id="cMinus" aria-label="Fewer">−</button>
+            <input type="number" id="clipCount" min="1" max="10" value="3">
+            <button type="button" id="cPlus" aria-label="More">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">Format</div>
+          <div class="seg">
+            <label><input type="radio" name="fmt" value="vertical" checked><span class="opt"><span class="shape" style="width:16px;height:28px"></span>Vertical 9:16<small>Shorts, Reels, TikTok. Framed on the face</small></span></label>
+            <label><input type="radio" name="fmt" value="original"><span class="opt"><span class="shape" style="width:34px;height:20px;margin:4px 0"></span>Original<small>Same frame as the source video</small></span></label>
+          </div>
+        </div>
+        <div class="field">
+          <label class="switch" id="subsRow">
+            <span>English subtitles<small>Burned in; other languages are translated</small></span>
+            <input type="checkbox" id="clipSubs" checked><span class="track"></span>
+          </label>
+        </div>
+        <button class="btn btn-primary" id="clipBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>
+          <span id="clipBtnText">Make clips</span>
+        </button>
+        <div id="clipStatus"></div>
+        <details id="clipLogBox" class="hidden"><summary>Clipping log</summary><div id="clipLog"></div></details>
+      </aside>
+    </div>
+
+    <section id="clipsSection" class="hidden">
+      <div class="clips-head"><h3>Your clips</h3><span class="muted small" id="clipsMeta"></span></div>
+      <div id="clipList"></div>
+    </section>
+  </section>
+</main>
+<footer>AI Clipper · uploads and clips are deleted automatically after 3 days</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,'0');
+  return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}`; };
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ICON_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
+let curve = [], peaks = [], duration = 0;
+
+function view(name) {
+  for (const v of ['uploadView', 'progressView', 'resultView']) $(v).classList.toggle('hidden', v !== name);
+  $('newBtn').classList.toggle('hidden', name === 'uploadView');
+}
+
+// ---------------------------------------------------------------- upload
+const drop = $('drop');
+['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', ev => ev.dataTransfer.files[0] && upload(ev.dataTransfer.files[0]));
+$('file').addEventListener('change', ev => ev.target.files[0] && upload(ev.target.files[0]));
+
+function uploadError(msg) {
+  view('uploadView');
+  $('uploadErr').innerHTML = ICON_ERR + `<div>${esc(msg)}</div>`;
+  $('uploadErr').classList.remove('hidden');
+  $('file').value = '';
+}
+
+function upload(file) {
+  if (!/\.(mp4|webm|mov|mkv)$/i.test(file.name)) return uploadError('Please choose a video file: .mp4, .webm, .mov or .mkv.');
+  if (file.size > 3 * 1024 ** 3) return uploadError('This file is larger than 3 GB.');
+  $('uploadErr').classList.add('hidden');
+  view('progressView');
+  $('progName').textContent = file.name;
+  setSteps('upload');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', 'upload');
+  xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name).replace(/%2E/gi,'.'));
+  xhr.upload.onprogress = e => { if (e.lengthComputable) {
+    const f = e.loaded / e.total;
+    $('pbar').style.width = (f * 15).toFixed(1) + '%';
+    $('stageLabel').textContent = 'Uploading';
+    $('stage').textContent = `${(e.loaded/1048576).toFixed(0)} of ${(e.total/1048576).toFixed(0)} MB · ${(f*100).toFixed(0)}%`; } };
+  xhr.onload = () => { let r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status !== 200) return uploadError(r.error || ('Upload failed (' + xhr.status + ').'));
+    location.hash = r.job; poll(r.job); };
+  xhr.onerror = () => uploadError('Network error during upload. Please try again.');
+  xhr.send(file);
+}
+
+// ---------------------------------------------------------------- progress
+const STEPS = ['upload', 'sound', 'speech', 'faces', 'score'];
+const WEIGHT = { upload: 15, sound: 20, speech: 55, faces: 85, score: 97 };   // progress-bar position when each step starts
+function stepFromLog(log, noAudio) {
+  const last = (log || []).join('\n');
+  if (/faces and movement/.test(last)) return 'faces';
+  if (/speech to text|chat/.test(last)) return 'speech';
+  if (/sound \(/.test(last)) return 'sound';
+  return noAudio ? 'faces' : 'sound';
+}
+function setSteps(current, skipped = []) {
+  const ci = STEPS.indexOf(current);
+  $('steps').querySelectorAll('li').forEach(li => {
+    const i = STEPS.indexOf(li.dataset.k);
+    li.className = skipped.includes(li.dataset.k) ? 'done skipped' : i < ci ? 'done' : i === ci ? 'active' : '';
+  });
+}
+function progressError(msg) {
+  $('progressErr').innerHTML = ICON_ERR + `<div>${esc(msg)}<br><a href="./" onclick="location.hash='';">Try another video</a></div>`;
+  $('progressErr').classList.remove('hidden');
+  $('steps').querySelectorAll('li.active').forEach(li => li.className = '');
+  $('stageLabel').textContent = 'Failed';
+}
+
+async function poll(job) {
+  view('progressView');
+  const t0 = Date.now();
+  while (true) {
+    let s;
+    try { const r = await fetch('status/' + job, {cache:'no-store'});
+          if (r.status === 404) return progressError('This job was not found. It may have been deleted (uploads are kept for 3 days).');
+          s = await r.json(); } catch (e) { await sleep(3000); continue; }
+    if (s.name) $('progName').textContent = decodeURIComponent(s.name);
+    $('log').textContent = (s.log || []).join('\n'); $('log').scrollTop = 1e9;
+    const sec = Math.round((Date.now() - t0) / 1000);
+    if (s.state === 'queued') {
+      setSteps('upload'); $('steps').querySelector('li').className = 'done';
+      $('stageLabel').textContent = 'Waiting in line';
+      $('stage').textContent = s.queue > 1 ? `${s.queue} jobs ahead of yours` : 'Starting soon…';
+      $('pbar').style.width = '15%';
+    }
+    if (s.state === 'running') {
+      const step = stepFromLog(s.log, s.no_audio);
+      setSteps(step, s.no_audio ? ['sound', 'speech'] : []);
+      $('stageLabel').textContent = 'Analysing';
+      $('stage').textContent = `${$('steps').querySelector(`li[data-k="${step}"]`).childNodes[1].textContent} · ${fmt(sec)} elapsed`;
+      $('pbar').style.width = WEIGHT[step] + '%';
+    }
+    if (s.state === 'error') return progressError('Processing failed: ' + (s.error || 'unknown error'));
+    if (s.state === 'done') { $('pbar').style.width = '100%'; setSteps('score'); return show(job, s); }
+    await sleep(2000);
+  }
+}
+
+// ---------------------------------------------------------------- result
+function show(job, s) {
+  curve = s.curve; peaks = s.peaks; duration = s.duration;
+  view('resultView');
+  $('title').textContent = decodeURIComponent(s.name || 'Video');
+  $('resultMeta').textContent = `${fmt(s.duration)} long` + (s.seconds ? ` · analysed in ${fmt(s.seconds)}` : '');
+  $('noAudioNote').classList.toggle('hidden', !s.no_audio);
+  $('v').src = 'video/' + job;
+  const byScore = peaks.map((p, i) => ({...p, i}));
+  $('moments').innerHTML = byScore.map((p, k) => `
+    <button class="moment" data-t="${p.start}">
+      <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+      <b>${fmt(p.start)} – ${fmt(p.end)}</b><span class="rk">#${k + 1}</span>
+    </button>`).join('');
+  $('moments').querySelectorAll('button').forEach(b => b.onclick = () => seek(+b.dataset.t, true));
+  const ticks = 5;
+  $('axis').innerHTML = Array.from({length: ticks + 1}, (_, i) => `<span>${fmt(duration * i / ticks)}</span>`).join('');
+  drawHeat();
+  if (typeof job === 'string' && /^[0-9a-f]{12}$/.test(job)) initClips(job, s);   // not in the static demo page
+  else $('clipCard').classList.add('hidden');
+}
+
+function seek(t, play) { v.currentTime = t; if (play) v.play(); $('player').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
+
+function smoothPath(pts, H) {           // Catmull-Rom -> cubic Bezier, smooth like YouTube
+  let d = `M${pts[0][0]},${H} L${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0,i-1)], p1 = pts[i], p2 = pts[i+1], p3 = pts[Math.min(pts.length-1,i+2)];
+    d += ` C${p1[0]+(p2[0]-p0[0])/6},${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6},${p2[1]-(p3[1]-p1[1])/6} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+function curvePoints(W, H, pad) {
+  const n = curve.length;
+  const pts = curve.map((c, i) => [ (i + .5) / n * W, H - pad - c * (H - 2 * pad) ]);
+  pts.unshift([0, pts[0][1]]); pts.push([W, pts[pts.length-1][1]]);
+  return pts;
+}
+function drawHeat() {
+  if (!curve.length) return;
+  // hover heatmap above the player's progress bar
+  const svg = $('heat'), W = svg.clientWidth || 1000, H = 40;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const p1 = curvePoints(W, H, 3);
+  const hd = smoothPath(p1, H) + ` L${W},${H} Z`;
+  $('heatPath').setAttribute('d', hd); $('heatPathHi').setAttribute('d', hd);
+  // always-visible timeline under the player (same look as YouTube's heatmap)
+  const tl = $('tlSvg'), TW = tl.clientWidth || 1000, TH = tl.clientHeight || 68;
+  tl.setAttribute('viewBox', `0 0 ${TW} ${TH}`);
+  const p2 = curvePoints(TW, TH, 2);
+  const td = smoothPath(p2, TH) + ` L${TW},${TH} Z`;
+  $('tlFill').setAttribute('d', td); $('tlFillHi').setAttribute('d', td);
+  const D = duration || 1;
+  $('tlPeaks').innerHTML = peaks.map(p => `<rect x="${p.start / D * TW}" y="${TH - 3}" width="${Math.max(4, (p.end - p.start) / D * TW)}" height="3" fill="#f00" rx="1.5"/>`).join('');
+}
+function hiWindow(rect, x, W) {             // brighten the part of the hill under the cursor, like YouTube
+  const w = Math.max(24, W * 0.03);
+  rect.setAttribute('x', x - w / 2); rect.setAttribute('width', w);
+}
+window.addEventListener('resize', () => curve.length && drawHeat());
+
+// ---------------------------------------------------------------- player
+const v = $('v'), scrub = $('scrub'), player = $('player');
+const dur = () => (isFinite(v.duration) && v.duration) || duration || 1;
+function togglePlay() { v.paused ? v.play() : v.pause(); }
+$('play').onclick = togglePlay; v.onclick = togglePlay;
+v.onplay = () => { player.classList.remove('paused'); $('playIcon').setAttribute('d', 'M6 19h4V5H6v14zm8-14v14h4V5h-4z'); };
+v.onpause = () => { player.classList.add('paused'); $('playIcon').setAttribute('d', 'M8 5v14l11-7z'); };
+$('mute').onclick = () => { v.muted = !v.muted; $('mute').style.opacity = v.muted ? .5 : 1; };
+$('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen();
+document.addEventListener('fullscreenchange', () => setTimeout(drawHeat, 100));
+v.ontimeupdate = () => { const f = v.currentTime / dur() * 100; $('played').style.width = f + '%'; $('knob').style.left = f + '%';
+  $('tlHead').style.left = f + '%'; $('tlPlayed').style.width = f + '%';
+  $('time').textContent = `${fmt(v.currentTime)} / ${fmt(dur())}`; };
+v.onprogress = () => { if (v.buffered.length) $('buffered').style.width = v.buffered.end(v.buffered.length-1) / dur() * 100 + '%'; };
+v.onloadedmetadata = () => { v.ontimeupdate(); drawHeat(); };
+document.addEventListener('keydown', e => { if ($('resultView').classList.contains('hidden')) return;
+  if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName) && document.activeElement !== v) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowRight') v.currentTime += 5; if (e.code === 'ArrowLeft') v.currentTime -= 5; });
+
+const frac = (e, el) => { const r = el.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+const inPeak = t => peaks.some(p => t >= p.start && t < p.end);
+let dragging = null;
+scrub.addEventListener('mousedown', e => { dragging = scrub; v.currentTime = frac(e, scrub) * dur(); });
+$('tl').addEventListener('mousedown', e => { dragging = $('tl'); v.currentTime = frac(e, $('tl')) * dur(); });
+window.addEventListener('mouseup', () => dragging = null);
+window.addEventListener('mousemove', e => { if (dragging) v.currentTime = frac(e, dragging) * dur(); });
+scrub.addEventListener('mousemove', e => {
+  const f = frac(e, scrub), t = f * dur(), r = scrub.getBoundingClientRect();
+  const x = f * r.width, tip = $('tip'), line = $('hoverline');
+  tip.innerHTML = (inPeak(t) ? '<b>Most replayed</b>' : '') + fmt(t);
+  tip.style.left = Math.min(r.width - 60, Math.max(60, x)) + 'px'; tip.style.display = 'block';
+  line.style.left = x + 'px'; line.style.display = 'block';
+  hiWindow($('heatClipRect'), x, r.width);
+});
+scrub.addEventListener('mouseleave', () => { $('tip').style.display = 'none'; $('hoverline').style.display = 'none'; $('heatClipRect').setAttribute('width', 0); });
+$('tl').addEventListener('mousemove', e => {
+  const f = frac(e, $('tl')), t = f * dur(), w = $('tl').clientWidth;
+  $('tlHover').style.left = f * 100 + '%'; $('tlHover').style.display = 'block';
+  $('tlTip').textContent = (inPeak(t) ? 'Most replayed · ' : '') + fmt(t);
+  $('tlTip').style.left = Math.min(w - 70, Math.max(70, f * w)) + 'px'; $('tlTip').style.display = 'block';
+  hiWindow($('tlClipRect'), f * w, w);
+});
+$('tl').addEventListener('mouseleave', () => { $('tlHover').style.display = 'none'; $('tlTip').style.display = 'none'; $('tlClipRect').setAttribute('width', 0); });
+
+// ---------------------------------------------------------------- clipping
+let clipJob = null, noAudio = false;
+const clamp = x => Math.max(1, Math.min(10, Math.round(+x) || 3));
+$('cMinus').onclick = () => $('clipCount').value = clamp(+$('clipCount').value - 1);
+$('cPlus').onclick = () => $('clipCount').value = clamp(+$('clipCount').value + 1);
+$('clipCount').onchange = () => $('clipCount').value = clamp($('clipCount').value);
+const fmtValue = () => document.querySelector('input[name="fmt"]:checked').value;
+
+function initClips(job, s) {
+  clipJob = job; noAudio = !!s.no_audio;
+  $('clipCard').classList.remove('hidden');
+  if (noAudio) { $('clipSubs').checked = false; $('clipSubs').disabled = true; $('subsRow').style.opacity = .5; }
+  $('clipBtn').onclick = startClips;
+  renderClips(s);
+  if (s.clips_state === 'queued' || s.clips_state === 'running') pollClips();
+}
+function clipStatus(html, cls) { $('clipStatus').className = cls || ''; $('clipStatus').innerHTML = html; }
+function busy(on, label) {
+  $('clipBtn').disabled = on;
+  $('clipBtnText').textContent = label || 'Make clips';
+  $('clipBtn').querySelector('svg').style.display = on ? 'none' : '';
+  const sp = $('clipBtn').querySelector('.spinner');
+  if (on && !sp) $('clipBtn').insertAdjacentHTML('afterbegin', '<span class="spinner"></span>');
+  if (!on && sp) sp.remove();
+}
+async function startClips() {
+  const body = { count: clamp($('clipCount').value), format: fmtValue(), subtitles: $('clipSubs').checked };
+  busy(true, 'Starting…'); clipStatus('');
+  let r, j = {};
+  try { r = await fetch('clip/' + clipJob, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+        j = await r.json(); } catch (e) { r = null; }
+  if (!r || r.status !== 200) { busy(false); clipStatus(`<div class="alert alert-err">${ICON_ERR}<div>${esc(j.error || 'Network error. Please try again.')}</div></div>`); return; }
+  pollClips();
+}
+async function pollClips() {
+  const t0 = Date.now();
+  while (true) {
+    let s;
+    try { s = await (await fetch('status/' + clipJob, {cache:'no-store'})).json(); } catch (e) { await sleep(3000); continue; }
+    renderClips(s, Math.round((Date.now() - t0) / 1000));
+    if (s.clips_state !== 'queued' && s.clips_state !== 'running') return;
+    await sleep(2000);
+  }
+}
+function renderClips(s, sec) {
+  const st = s.clips_state, log = s.clips_log || [];
+  $('clipLog').textContent = log.join('\n'); $('clipLog').scrollTop = 1e9;
+  $('clipLogBox').classList.toggle('hidden', !log.length);
+  if (s.clips_opts) {
+    $('clipCount').value = s.clips_opts.count;
+    const r = document.querySelector(`input[name="fmt"][value="${s.clips_opts.format}"]`); if (r) r.checked = true;
+    if (!noAudio) $('clipSubs').checked = s.clips_opts.subtitles;
+  }
+  if (st === 'queued') { busy(true, 'Waiting in line…'); clipStatus(s.queue > 1 ? `${s.queue} jobs ahead of yours` : 'Starting soon…', 'muted'); }
+  else if (st === 'running') {
+    const m = [...log].reverse().map(l => l.match(/clip (\d+)\/(\d+)/)).find(Boolean);
+    busy(true, m ? `Cutting clip ${m[1]} of ${m[2]}…` : 'Preparing…');
+    clipStatus(`${fmt(sec || 0)} elapsed`, 'muted');
+  }
+  else { busy(false, st === 'done' ? 'Make clips again' : 'Make clips'); }
+  if (st === 'error') clipStatus(`<div class="alert alert-err">${ICON_ERR}<div>Clipping failed: ${esc(s.clips_error)}</div></div>`);
+  if (st === 'done') clipStatus(`<span style="color:var(--ok)">✓</span> ${s.clips.length} clip${s.clips.length === 1 ? '' : 's'} ready in ${fmt(s.clips_seconds || 0)}`, 'muted');
+  if (st !== 'done') { $('clipsSection').classList.add('hidden'); return; }
+  const base = `clips/${clipJob}/`, ver = s.clips_started || '';
+  const vertical = (s.clips_opts || {}).format !== 'original';
+  $('clipsSection').classList.remove('hidden');
+  $('clipsMeta').textContent = `${vertical ? 'Vertical 9:16' : 'Original frame'} · ordered by predicted replay score`;
+  $('clipList').className = vertical ? 'vertical' : 'original';
+  $('clipList').innerHTML = s.clips.map(c => `
+    <article class="clip">
+      <div class="frame">
+        <video controls preload="metadata" playsinline src="${base}${esc(c.file)}?v=${ver}"></video>
+        <span class="rank ${c.rank === 1 ? 'top' : ''}">#${c.rank}${c.rank === 1 ? ' Best' : ''}</span>
+      </div>
+      <div class="body">
+        <div class="when">${fmt(c.start)} – ${fmt(c.end)} <span>· ${Math.round(c.end - c.start)} s</span></div>
+        ${c.text ? `<div class="txt">“${esc(c.text)}”</div>` : ''}
+        <div class="actions">
+          <a class="btn btn-primary" href="${base}${esc(c.file)}?dl=1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>Download MP4</a>
+          ${c.srt ? `<a class="btn btn-ghost" href="${base}${esc(c.srt)}?dl=1">SRT</a>` : ''}
+          <button class="btn btn-ghost" data-t="${c.start}">View in video</button>
+        </div>
+      </div>
+    </article>`).join('');
+  $('clipList').querySelectorAll('button[data-t]').forEach(b => b.onclick = () => { seek(+b.dataset.t, true); window.scrollTo({top: 0, behavior: 'smooth'}); });
+}
+
+if (location.hash.length > 1) poll(location.hash.slice(1));
+</script>
+</body>
+</html>
