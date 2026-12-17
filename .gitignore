@@ -9,3 +9,6 @@ cookies*.txt
 .env
 *.log
 !report/hp4.log
+.venv/
+site/v2/jobs/
+site/v2/bin/
