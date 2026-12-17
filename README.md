@@ -10,6 +10,22 @@ Upload a long video, and AI Clipper:
 
 ---
 
+## Team and contributions
+
+Artificial Intelligence [202602-SOC4040], Inha University in Tashkent, Fall 2026.
+
+| # | Member | Student ID | Contribution |
+|---|---|---|---|
+| 1 | Adilov Rustam | U2310020 | models, training and comparison |
+| 2 | An Artur | U2310033 | feature extraction (sound, speech, chat, face) |
+| 3 | Abdurahimov Jahongir | U2310012 | feature extraction (sound, speech, chat, face) |
+| 4 | Abdulloyev Soleh | U2310008 | data collection and labels |
+| 5 | Axmedova Sevinch | U2310048 | deployment (local application with a user interface) and demo |
+
+Note: roles may change as the project develops. As we work on it, some tasks may turn out bigger or smaller than expected, so we move people between parts where help is needed most.
+
+---
+
 ## Results
 
 Main model: **XGBoost regressor on 110 features per 10-second chunk**, evaluated on **379 videos** (124,030 chunks) with 5-fold cross-validation grouped by video, so a test video is never seen in training.
@@ -25,6 +41,18 @@ Main model: **XGBoost regressor on 110 features per 10-second chunk**, evaluated
 On a dataset about 80× smaller, we match or beat the MR.HiSum (NeurIPS 2023) baseline on mAP. Newer 2025–2026 models are stronger (mAP@15% 0.34–0.42); they use deep video, audio and text embeddings trained on tens of thousands of videos.
 
 **More than 10 model families compared:** linear and logistic regression, Lasso and ElasticNet, LinearSVR, kNN, Random Forest, ExtraTrees, MLP, a small transformer, HistGradientBoosting, XGBoost, LightGBM and CatBoost. Gradient boosting wins (Spearman 0.29–0.30), then RF/ET (0.28–0.29), MLP (0.26–0.28), linear models (≈0.25) and kNN (0.21). We also ran **37 hyperparameter configurations**, with an explanation of each parameter. All of this is in [`report/AI_Clipper_full_report.pdf`](report/AI_Clipper_full_report.pdf).
+
+Same 379 videos, same grouped 5-fold split and same metric (per-video Spearman ρ) for every row:
+
+| # | Approach | Spearman ρ | Selected |
+|---|---|---|---|
+| 1 | kNN | 0.21 | |
+| 2 | Linear models (linear/logistic regression, Lasso, ElasticNet, LinearSVR) | ≈0.25 | |
+| 3 | MLP | 0.26–0.28 | |
+| 4 | Random Forest / ExtraTrees | 0.28–0.29 | |
+| 5 | Gradient boosting (HistGB, LightGBM, CatBoost, **XGBoost**) | 0.29–0.30 | ✔ XGBoost |
+
+Why XGBoost: it is in the top group on every metric, trains in seconds on CPU, and its saved `model.json` loads instantly in the demo, so the site never retrains.
 
 ---
 
@@ -86,7 +114,7 @@ clipper: peaks ≥20 s apart → ~55 s clips snapped to sentence boundaries
 pip install xgboost pandas numpy scipy librosa soundfile faster-whisper mediapipe opencv-python
 # ffmpeg must be on PATH
 python site/train_site_model.py      # trains model.json on the feature table
-python site/app.py                   # serves on :80, upload a video in the browser
+python site/app.py --port 8090       # then open http://127.0.0.1:8090 and upload a video
 ```
 
 Inference runs on CPU (Whisper `small`, int8). A 3-clip render takes about 50 s.
@@ -100,6 +128,16 @@ Inference runs on CPU (Whisper `small`, int8). A 3-clip render takes about 50 s.
 | Vast.ai RTX 3090 | downloading, feature extraction (Whisper on GPU), all training experiments |
 | AWS S3 | 516 extra videos, full GPU backup (features, models, scripts, results) |
 | AWS EC2 | the live site (systemd service, CPU only); model comparison and hyperparameter sweeps |
+
+## Built by us vs reused
+
+| Built by the team | Reused (credited) |
+|---|---|
+| The dataset: video search and filtering, download scripts, 379 labelled videos (124,030 ten-second chunks) | yt-dlp (downloading), SponsorBlock (sponsor/intro segments) |
+| Labels from the Most Replayed heatmap (within-video rank, trimmed edges) | MR.HiSum labels and YouTube-8M features, only for the separate `hisum_experiment/` (CC BY 4.0) |
+| Feature extraction pipeline and the 110-feature context builder (`mr_features.py`) | librosa, OpenCV, MediaPipe Face Mesh, faster-whisper (pretrained Whisper `small`) as feature tools |
+| Training, model comparison and hyperparameter scripts (`report/models4.py`, `report/hp4.py`) | scikit-learn, XGBoost, LightGBM, CatBoost libraries (models trained by us on our data) |
+| Peak picking and clip cutting, the web app and its interface (`site/`) | ffmpeg (video rendering) |
 
 ## Data & ethics
 - Videos are public YouTube videos with ≥100k views. Raw video files and cookies are **not** in this repository.
