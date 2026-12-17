@@ -1,0 +1,12 @@
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+xgboost>=2.0
+matplotlib>=3.8
+# PyTorch: install the CUDA build on the GPU machine, see GPU_SETUP.md, e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+torch>=2.2
+# optional
+lightgbm>=4.0 ; python_version < "3.14"
+pytest>=8

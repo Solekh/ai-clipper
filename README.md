@@ -104,7 +104,10 @@ clipper: peaks ≥20 s apart → ~55 s clips snapped to sentence boundaries
 | `results/hisum_2k/` | MR.HiSum 2K experiment results. |
 | `docs/` | Task-1 reports, research notes and comparison write-ups. |
 
-> The data-collection and feature-extraction pipeline (`find_links.py`, `collect.py`, `labels.py`, `features.py`, `build_dataset.py`) is backed up in S3 and will be added under `pipeline/`.
+| `pipeline/` | Data collection and feature extraction: `find_links.py` (search videos), `collect.py` (yt-dlp download + Most Replayed heatmap), `labels.py`, `features.py` (sound / speech / chat / face per 1 % piece), `build_dataset.py`, `split.py`, `clip.py` (cut vertical shorts), first model comparison `train_compare.py` with saved models in `pipeline/results/`. `pipeline/automation/` has the batch scripts and systemd units used on EC2. |
+| `training/` | Training and benchmark package (`fable/`): dataset join, channel-grouped splits, model zoo (LR, SVM, k-NN, RF, Extra-Trees, XGBoost, LightGBM, MLP, BiGRU), metrics, report. `training/results/benchmark/` holds the benchmark report, tables, plots and the saved XGBoost / LightGBM models; `training/sample_data/` is a small feature + label sample to run it without downloading videos. |
+
+> **Note on data loss.** The full 379-video feature table and the demo's trained `site/model.json` lived on the AWS server and S3 bucket, which were deleted after the project. The code above was recovered from local backups. To rebuild: run `pipeline/` on a URL list → `python -m fable.prepare` in `training/` → `python site/train_site_model.py`.
 
 ---
 
@@ -113,7 +116,7 @@ clipper: peaks ≥20 s apart → ~55 s clips snapped to sentence boundaries
 ```bash
 pip install xgboost pandas numpy scipy librosa soundfile faster-whisper mediapipe opencv-python
 # ffmpeg must be on PATH
-python site/train_site_model.py      # trains model.json on the feature table
+python site/train_site_model.py [dataset.csv]   # trains site/model.json (default: training/data/dataset.csv)
 python site/app.py --port 8090       # then open http://127.0.0.1:8090 and upload a video
 ```
 

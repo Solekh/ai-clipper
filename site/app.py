@@ -11,7 +11,7 @@ import numpy as np, pandas as pd, xgboost as xgb
 
 ROOT = Path(__file__).resolve().parent
 JOBS = ROOT / 'jobs'
-AIP = Path('/workspace/night/AI-project')
+AIP = Path(os.environ.get('AI_PROJECT_DIR', ROOT.parent / 'pipeline'))
 MAX_BYTES = 3 * 1024 ** 3
 JOBS.mkdir(exist_ok=True)
 sys.path.insert(0, str(AIP))

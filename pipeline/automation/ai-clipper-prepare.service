@@ -1,0 +1,21 @@
+[Unit]
+Description=Prepare AI Clipper training data in S3
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=1h
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/AI-project
+Environment=CLIPPER_PROJECT_DIR=/home/ubuntu/AI-project
+Environment=AWS_DEFAULT_REGION=us-east-1
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStart=/home/ubuntu/AI-project/.venv/bin/python -u /home/ubuntu/clipper-automation/prepare_s3_dataset.py --batch-size 50 --target-videos 500 --min-minutes 20 --max-minutes 200 --whisper-model small --s3-prefix s3://projectaidataset/ai-clipper/datasets/v1/data/
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
