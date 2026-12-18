@@ -2,7 +2,7 @@
 
 A moment is a run of pieces whose smoothed score is above the model's threshold (tuned on
 validation videos during training). If the user asks for more clips than there are moments,
-the best remaining peaks (at least 2 minutes apart) fill the rest.
+the best remaining peaks (at least 60 s apart, like v1) fill the rest.
 """
 import subprocess
 from pathlib import Path
@@ -12,6 +12,8 @@ import numpy as np
 from clip import clip_bounds, export_short, remove_overlaps, write_srt
 from config import PIECE_SEC, TRIM_SHARE
 from metrics import find_moments, pick_moments, smooth
+
+GAP_SEC = 60
 
 
 def find(scores, threshold, count=None):
@@ -24,10 +26,10 @@ def find(scores, threshold, count=None):
     wanted = count or max(3, len(moments))
     if len(moments) < wanted:
         taken = {p for m in moments for p in range(m['first'], m['last'] + 1)}
-        for peak in pick_moments(smoothed, keep, wanted * 3):
+        for peak in pick_moments(smoothed, keep, wanted * 3, gap_pieces=GAP_SEC // PIECE_SEC):
             if len(moments) >= wanted:
                 break
-            if all(abs(peak - p) * PIECE_SEC >= 120 for p in taken):
+            if all(abs(peak - p) * PIECE_SEC >= GAP_SEC for p in taken):
                 moments.append(dict(first=peak, last=peak, peak=peak, score=float(smoothed[peak])))
                 taken.add(peak)
     return smoothed, moments[:wanted]
@@ -63,9 +65,11 @@ def make(job_dir, scores, threshold, transcript, face_track, duration, size, cou
         old.unlink()
     _, moments = find(scores, threshold, count)
     above = sum(m['score'] >= threshold for m in moments)
-    log(f'{above} of {len(moments)} moments are above the model threshold {threshold:.2f}')
+    log(f'{above} of {len(moments)} moments pass the model threshold {threshold:.2f}, the rest are the next best peaks')
     planned = remove_overlaps([dict(rank=r, start=a, end=b, moment=m) for r, m in enumerate(moments, 1)
                                for a, b in [clip_bounds(m, transcript, duration)]])
+    if len(planned) < count:
+        log(f'{len(planned)} of {count} clips fit: the others would overlap them (video is too short)')
     video = next(job_dir.glob('source.*'))
     width, height = size
     clips = []

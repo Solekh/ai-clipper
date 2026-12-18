@@ -1,0 +1,12 @@
+numpy
+pandas
+scipy
+scikit-learn
+xgboost>=3.0
+librosa
+soundfile
+opencv-python
+mediapipe
+faster-whisper
+av<17
+imageio-ffmpeg
